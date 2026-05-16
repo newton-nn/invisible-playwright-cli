@@ -13,19 +13,26 @@ The wrapper does **not** merely set `executablePath`. It asks `invisible_playwri
 
 That is the important part. Just launching the binary without the prefs is diet stealth; all calories removed, including the useful ones.
 
-## Install
+## Install with uv
 
 From this repo:
 
 ```bash
-pip install -e /home/agents/.openclaw/workspace/.projects/invisible-playwright-cli
+cd /home/agents/.openclaw/workspace/.projects/invisible-playwright-cli
+uv sync
 ```
 
-You also need:
+This installs the wrapper and `invisible_playwright` from GitHub into `.venv` using `uv.lock`.
+
+Then fetch the patched Firefox binary once:
 
 ```bash
-pip install invisible-playwright
-python -m invisible_playwright fetch
+uv run python -m invisible_playwright fetch
+```
+
+You also need Playwright Agent CLI available to run browser commands:
+
+```bash
 npm install -g @playwright/cli
 ```
 
@@ -35,37 +42,45 @@ Alternatively set the Playwright CLI path explicitly:
 export PLAYWRIGHT_CLI_BIN=/path/to/playwright-cli
 ```
 
+Useful shortcuts:
+
+```bash
+make sync    # uv sync
+make fetch   # uv run python -m invisible_playwright fetch
+make config  # print a sample generated config
+```
+
 ## Usage
 
 ```bash
-stealth-playwright-cli --seed 42 --timezone Africa/Lagos -- open https://example.com --headed
+uv run stealth-playwright-cli --seed 42 --timezone Africa/Lagos -- open https://example.com --headed
 ```
 
 Everything after `--` is passed to `playwright-cli`:
 
 ```bash
-stealth-playwright-cli -- open https://example.com
-stealth-playwright-cli -- snapshot
-stealth-playwright-cli -- click e1
-stealth-playwright-cli -- screenshot
+uv run stealth-playwright-cli -- open https://example.com
+uv run stealth-playwright-cli -- snapshot
+uv run stealth-playwright-cli -- click e1
+uv run stealth-playwright-cli -- screenshot
 ```
 
 Generate config without running Playwright CLI:
 
 ```bash
-stealth-playwright-cli --seed 42 --timezone Africa/Lagos --print-config
+uv run stealth-playwright-cli --seed 42 --timezone Africa/Lagos --print-config
 ```
 
 Write the generated config to disk:
 
 ```bash
-stealth-playwright-cli --seed 42 --config-out ./stealth.playwright-cli.json --dry-run -- open https://example.com
+uv run stealth-playwright-cli --seed 42 --config-out ./stealth.playwright-cli.json --dry-run -- open https://example.com
 ```
 
 Proxy example:
 
 ```bash
-stealth-playwright-cli \
+uv run stealth-playwright-cli \
   --proxy 'socks5://user:pass@gate.example.com:1080' \
   --timezone America/New_York \
   -- open https://example.com --headed
@@ -74,7 +89,7 @@ stealth-playwright-cli \
 Pin profile fields:
 
 ```bash
-stealth-playwright-cli \
+uv run stealth-playwright-cli \
   --seed 42 \
   --pin-json '{"screen.width":2560,"screen.height":1440,"hardware.concurrency":16}' \
   -- open https://example.com --headed
@@ -111,3 +126,28 @@ This wrapper is deliberately thin:
 - preserve invisible_playwright's fingerprint prefs and context defaults
 
 It does not reimplement `agent-browser`. It uses Playwright CLI's existing daemon/session/snapshot machinery.
+
+## Stealth coverage
+
+The wrapper deliberately reuses `invisible_playwright` internals instead of manually copying prefs. Current coverage:
+
+Covered:
+
+- patched Firefox binary resolution
+- generated coherent fingerprint profile via `generate_profile(...)`
+- full generated Firefox prefs via `translate_profile_to_prefs(...)`
+- `invisible_playwright.humanize` and `invisible_playwright.humanize.maxTime`
+- locale and timezone prefs/context alignment
+- Playwright context defaults derived from the invisible profile: viewport, screen, DPR, color scheme
+- HTTP/HTTPS proxy forwarding through Playwright
+- SOCKS4/SOCKS5 proxy auth and remote DNS via Firefox prefs
+- `TZ` env override when timezone is supplied
+- `STEALTHFOX_WEBRTC_PUBLIC_IP` propagation if already present in the environment
+- pinning and extra prefs
+
+Not fully covered yet:
+
+- `invisible_playwright`'s managed hidden display behavior for `headless=True`. The wrapper defaults to headed mode. Use an external persistent Xvfb if you need hidden execution without true Firefox headless.
+- The Python wrapper's `new_page()` 0.4s sleep patch for the Firefox 150 `about:newtab` race. Playwright CLI owns page creation, so a deeper CLI patch is needed for exact parity.
+
+So: the core fingerprint stealth is included; exact runtime lifecycle parity is not 100% yet.
