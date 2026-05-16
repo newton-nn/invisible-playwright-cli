@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invisible-playwright-cli"
+version = "0.1.0"
+description = "Thin wrapper that launches Playwright Agent CLI with invisible_playwright's stealth Firefox profile."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Newton Nwafor" }]
+dependencies = [
+  "invisible-playwright>=0.1.0",
+]
+
+[project.scripts]
+invisible-playwright-cli = "invisible_playwright_cli.cli:main"
+stealth-playwright-cli = "invisible_playwright_cli.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
